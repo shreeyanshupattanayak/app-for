@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Heart Chat ❤️</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<style>
+body{margin:0;font-family:sans-serif;background:#ffe6ec;}
+#join,#chat{max-width:600px;margin:20px auto;padding:20px;background:white;border-radius:25px;box-shadow:0 5px 20px rgba(0,0,0,0.1);}
+input,button{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:1px solid #ddd;}
+button{background:linear-gradient(135deg,#ff758f 0%,#ff4d6d 100%);color:white;font-weight:bold;cursor:pointer;}
+#messages{height:400px;overflow:auto;background:#f9f9f9;padding:10px;margin:10px 0;border-radius:15px;}
+.system{color:gray;text-align:center;font-size:13px;}
+.msg-sent{background:#ff4d6d;color:white;padding:10px;border-radius:15px 15px 0 15px;margin:5px 0;align-self:flex-end;max-width:80%;}
+.msg-received{background:#f3f3f3;color:#333;padding:10px;border-radius:15px 15px 15px 0;margin:5px 0;align-self:flex-start;max-width:80%;}
+.online-users{font-size:13px;color:green;margin-bottom:5px;}
+.seen-tag{font-size:10px;color:#ff4d6d;text-align:right;}
+.flex-col{display:flex;flex-direction:column;}
+</style>
+</head>
+<body>
+
+<div id="join">
+  <h2>❤️ Join Room</h2>
+  <input id="name" placeholder="Your name">
+  <input id="room" placeholder="Room code">
+  <button onclick="joinRoom()">Join Chat 💖</button>
+</div>
+
+<div id="chat" style="display:none;" class="flex-col">
+  <h3 id="roomTitle"></h3>
+  <div id="online" class="online-users"></div>
+  <div id="messages" class="flex-col"></div>
+  <input id="msg" placeholder="Type message">
+  <button onclick="sendMsg()">Send</button>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDrpBuFqUsMc4IMk-yi0dKe_Pit5TyC-po",
+  authDomain: "studio-795558080-d46b5.firebaseapp.com",
+  projectId: "studio-795558080-d46b5",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let user="", room="", uid=Math.random().toString(36).slice(2);
+
+function joinRoom(){
+  user = document.getElementById('name').value.trim();
+  room = document.getElementById('room').value.trim();
+  if(!user || !room) return alert("Fill all fields");
+
+  document.getElementById('join').style.display="none";
+  document.getElementById('chat').style.display="flex";
+  document.getElementById('roomTitle').innerText="Room: "+room;
+
+  db.collection("rooms").doc(room).collection("users").doc(uid).set({name:user});
+  listenMsg();
+  listenUsers();
+}
+
+function listenMsg(){
+  db.collection("rooms").doc(room).collection("messages")
+    .orderBy("time")
+    .onSnapshot(snapshot=>{
+      const msgsDiv=document.getElementById('messages');
+      msgsDiv.innerHTML="";
+      snapshot.forEach(d=>{
+        const m=d.data();
+        if(m.system){
+          msgsDiv.innerHTML+=`<div class="system">${m.text}</div>`;
+        }else{
+          msgsDiv.innerHTML+=`<div class="${m.name===user?'msg-sent':'msg-received'}">
+            <b>${m.name}:</b> ${m.text}
+            ${m.name===user&&m.seen?'<div class="seen-tag">Seen ❤️</div>':''}
+          </div>`;
+        }
+      });
+      msgsDiv.scrollTop = msgsDiv.scrollHeight;
+    });
+}
+
+function listenUsers(){
+  db.collection("rooms").doc(room).collection("users")
+    .onSnapshot(snapshot=>{
+      const online=[];
+      snapshot.forEach(d=>online.push(d.data().name));
+      document.getElementById('online').innerText=online.length?"🟢 Online: "+online.join(", "):"No one online";
+    });
+}
+
+function sendMsg(){
+  const msgInput = document.getElementById('msg');
+  if(!msgInput.value) return;
+  const msgData = {name:user,text:msgInput.value,time:Date.now(),seen:false};
+  db.collection("rooms").doc(room).collection("messages").add(msgData).then(docRef=>{
+    // mark as seen immediately for sender
+    db.collection("rooms").doc(room).collection("messages").doc(docRef.id).update({seen:true});
+  });
+  msgInput.value="";
+}
+
+// Remove user when leaves
+window.addEventListener('beforeunload',()=>{
+  if(uid && room){
+    db.collection("rooms").doc(room).collection("users").doc(uid).delete();
+  }
+});
+</script>
+
+</body>
+</html>
